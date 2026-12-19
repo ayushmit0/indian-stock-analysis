@@ -17,7 +17,7 @@
 button.action{border:none;background:var(--blue);color:white;border-radius:7px;padding:11px 17px;cursor:pointer}button.secondary{background:#eaf0fb;color:var(--blue)}button:disabled{opacity:.5;cursor:not-allowed}
 .table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{padding:13px;border-bottom:1px solid var(--border);text-align:left;font-size:12px}th{color:var(--muted);background:#f8f9fb}tbody tr:hover{background:#f6f8fc}
 .company-link{color:var(--blue);cursor:pointer;font-weight:bold}.status{display:inline-flex;align-items:center;gap:6px}.dot{height:8px;width:8px;border-radius:50%;background:#e4a13c}.dot.ok{background:#20a36b}.dot.error{background:#dc5555}
-.empty{padding:30px;text-align:center;color:var(--muted)}.info{color:var(--muted);font-size:13px;line-height:1.7}.detail-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.detail-item{background:#f6f8fb;padding:15px;border-radius:8px}.detail-item small{color:var(--muted);display:block;margin-bottom:8px}
+.empty{padding:30px;text-align:center;color:var(--muted)}.info{color:var(--muted);font-size:13px;line-height:1.7}.detail-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.metric-card{background:#f7f9fc;border:1px solid var(--border);border-radius:9px;padding:14px;min-width:0}.metric-card small{display:block;color:var(--muted);font-size:11px;line-height:1.4}.metric-card strong{display:block;font-size:21px;margin-top:9px;overflow-wrap:anywhere}.metric-card em{display:block;color:var(--muted);font-size:10px;font-style:normal;margin-top:6px}.detail-item{background:#f6f8fb;padding:15px;border-radius:8px}.detail-item small{color:var(--muted);display:block;margin-bottom:8px}
 .tabs{display:flex;gap:7px;flex-wrap:wrap;margin:15px 0}.tab-btn{border:1px solid var(--border);background:#fff;padding:9px 13px;border-radius:7px;cursor:pointer;font-size:12px}.tab-btn.active{background:#eaf0fb;color:var(--blue);border-color:#cbdaf8}
 .panel{display:none}.panel.active{display:block}.muted{color:var(--muted)}.pill{display:inline-block;padding:4px 8px;background:#eef3fb;border-radius:20px;font-size:11px}
 footer{padding:20px;text-align:center;color:var(--muted);font-size:11px}.mobile-menu{display:none}
@@ -67,6 +67,12 @@ footer{padding:20px;text-align:center;color:var(--muted);font-size:11px}.mobile-
  <div class="heading"><h1>Fundamental Analysis</h1><p>Company profile, annual financial statements, quarterly results, ownership and market data.</p></div>
  <div class="card"><h3 class="section-title">Select a Company</h3><select id="analysisCompany" style="width:100%"><option value="">Select company</option></select><div id="companyProfile" style="margin-top:20px"><p class="info">Select a company to view its financial information.</p></div></div>
  <div id="financialWorkspace" style="display:none">
+  <div class="card">
+   <h3 class="section-title">Calculated Financial Metrics</h3>
+   <p class="info">Calculated from available annual statements. Metrics remain unavailable when required inputs are missing. Review the reporting basis and source before using them.</p>
+   <div class="grid" id="financialMetrics"><div class="empty">Select a company to calculate metrics.</div></div>
+   <div class="info" id="metricNotes"></div>
+  </div>
   <div class="tabs" id="financialTabs">
    <button class="tab-btn active" data-panel="annualPL">Annual P&amp;L</button><button class="tab-btn" data-panel="annualBS">Balance Sheet</button><button class="tab-btn" data-panel="annualCF">Cash Flow</button><button class="tab-btn" data-panel="quarterly">Quarterly</button><button class="tab-btn" data-panel="shareholding">Shareholding</button><button class="tab-btn" data-panel="market">Market Data</button><button class="tab-btn" data-panel="actions">Corporate Actions</button>
   </div>
@@ -179,11 +185,109 @@ function populateSelectors(){
 function selectCompany(id){const c=companies.find(x=>String(x.Company_ID)===String(id));if(!c)return;showPage("analysis");document.getElementById("analysisCompany").value=c.Company_ID;showProfile(c)}
 document.getElementById("analysisCompany").addEventListener("change",function(){const c=companies.find(x=>String(x.Company_ID)===this.value);if(c)showProfile(c);else{document.getElementById("companyProfile").innerHTML="";document.getElementById("financialWorkspace").style.display="none"}});
 function recordsFor(sheet,id){return sheetRows(sheet).filter(r=>String(r.Company_ID)===String(id))}
+function isPresent(v){return v!==""&&v!==null&&v!==undefined&&Number.isFinite(Number(v))}
+function num(v){return isPresent(v)?Number(v):null}
+function fyNumber(v){
+ const s=String(v||"");
+ const matches=s.match(/\d{4}/g);
+ if(!matches)return null;
+ return Number(matches[matches.length-1]);
+}
+function sortAnnual(rows){
+ return rows.slice().sort((a,b)=>{
+  const da=Date.parse(a.Period_End||"")||0,db=Date.parse(b.Period_End||"")||0;
+  if(da&&db&&da!==db)return da-db;
+  return (fyNumber(a.Financial_Year)||0)-(fyNumber(b.Financial_Year)||0);
+ });
+}
+function preferredBasis(rows){
+ const consolidated=rows.filter(r=>String(r.Financial_Type||"").toLowerCase()==="consolidated");
+ return consolidated.length?consolidated:rows;
+}
+function cagrMetric(rows,field){
+ const usable=sortAnnual(rows).filter(r=>num(r[field])!==null&&Number(r[field])>0);
+ if(usable.length<2)return null;
+ const first=usable[0],last=usable[usable.length-1];
+ const y1=fyNumber(first.Financial_Year),y2=fyNumber(last.Financial_Year);
+ const years=(y1&&y2&&y2>y1)?y2-y1:usable.length-1;
+ if(years<=0)return null;
+ return {value:(Math.pow(Number(last[field])/Number(first[field]),1/years)-1)*100,period:`${first.Financial_Year} to ${last.Financial_Year}`};
+}
+function allNumbers(row,fields){
+ const vals=fields.map(k=>num(row?.[k]));
+ return vals.every(v=>v!==null)?vals:null;
+}
+function calculateCompanyMetrics(id){
+ const pl=preferredBasis(recordsFor("Annual_PL",id));
+ const bs=preferredBasis(recordsFor("Annual_BS",id));
+ const cf=preferredBasis(recordsFor("Annual_CF",id));
+ const pls=sortAnnual(pl),bss=sortAnnual(bs),cfs=sortAnnual(cf);
+ const latestPL=pls.at(-1),latestBS=bss.at(-1),previousBS=bss.at(-2),latestCF=cfs.at(-1);
+ const revenueCagr=cagrMetric(pl,"Revenue_From_Operations");
+ const patCagr=cagrMetric(pl,"Profit_After_Tax");
+ let ebitdaMargin=null,roe=null,roce=null,de=null,cfoPat=null,fcf=null;
+ let ebit=null;
+ if(latestPL){
+  const costs=allNumbers(latestPL,["Revenue_From_Operations","Cost_Of_Materials_Consumed","Purchases_Of_Stock_In_Trade","Changes_In_Inventories","Employee_Benefit_Expense","Other_Expenses"]);
+  const dep=num(latestPL.Depreciation_Amortisation);
+  if(costs){
+   const ebitda=costs[0]-costs.slice(1).reduce((a,b)=>a+b,0);
+   if(costs[0]!==0)ebitdaMargin=ebitda/costs[0]*100;
+   if(dep!==null)ebit=ebitda-dep;
+  }
+ }
+ if(latestBS){
+  const equity=num(latestBS.Total_Equity);
+  const priorEquity=num(previousBS?.Total_Equity);
+  const pat=num(latestPL?.Profit_After_Tax);
+  if(equity!==null&&priorEquity!==null&&pat!==null&&(equity+priorEquity)!==0)
+   roe=pat/((equity+priorEquity)/2)*100;
+  const debtFields=allNumbers(latestBS,["Non_Current_Borrowings","Current_Borrowings","Total_Equity"]);
+  if(debtFields&&debtFields[2]!==0)de=(debtFields[0]+debtFields[1])/debtFields[2];
+  const capitalFields=(row)=>{
+   if(!row)return null;
+   const vals=allNumbers(row,["Total_Assets","Current_Borrowings","Trade_Payables","Other_Current_Liabilities","Provisions"]);
+   return vals?vals[0]-vals.slice(1).reduce((a,b)=>a+b,0):null;
+  };
+  const capNow=capitalFields(latestBS),capPrev=capitalFields(previousBS);
+  if(ebit!==null&&capNow!==null&&capPrev!==null&&(capNow+capPrev)!==0)
+   roce=ebit/((capNow+capPrev)/2)*100;
+ }
+ if(latestCF){
+  const cfo=num(latestCF.Net_Cash_From_Operating_Activities);
+  const capex=num(latestCF.Purchase_Of_PPE_And_Intangibles);
+  if(cfo!==null&&capex!==null)fcf=cfo+capex;
+  const pat=num(latestPL?.Profit_After_Tax);
+  if(cfo!==null&&pat!==null&&pat!==0)cfoPat=cfo/pat;
+ }
+ return {revenueCagr,patCagr,ebitdaMargin,roe,roce,de,cfoPat,fcf,latestPL,latestBS,latestCF};
+}
+function renderFinancialMetrics(id){
+ const m=calculateCompanyMetrics(id);
+ const percent=v=>v===null?"Not available":v.value!==undefined?v.value.toFixed(1)+"%":v.toFixed(1)+"%";
+ const ratio=v=>v===null?"Not available":v.toFixed(2)+"x";
+ const money=v=>v===null?"Not available":v.toLocaleString("en-IN",{maximumFractionDigits:2})+" Cr";
+ const items=[
+  ["Revenue CAGR",percent(m.revenueCagr),m.revenueCagr?.period||"Needs at least two positive annual records"],
+  ["PAT CAGR",percent(m.patCagr),m.patCagr?.period||"Needs at least two positive annual records"],
+  ["EBITDA Margin",percent(m.ebitdaMargin),"Latest P&L; derived from operating expense components"],
+  ["ROE",percent(m.roe),"PAT divided by average total equity; needs two balance sheets"],
+  ["ROCE",percent(m.roce),"EBIT divided by average capital employed; defined below"],
+  ["Debt / Equity",ratio(m.de),"Total borrowings divided by total equity"],
+  ["CFO / PAT",ratio(m.cfoPat),"Latest operating cash flow divided by latest PAT"],
+  ["Free Cash Flow",money(m.fcf),"CFO + capex; capex expected as a negative cash outflow"]
+ ];
+ document.getElementById("financialMetrics").innerHTML=items.map(([label,value,note])=>`<div class="metric-card"><small>${label}</small><strong>${value}</strong><em>${note}</em></div>`).join("");
+ const basis=m.latestPL?.Financial_Type||m.latestBS?.Financial_Type||"Not specified";
+ const year=m.latestPL?.Financial_Year||m.latestBS?.Financial_Year||"Not available";
+ document.getElementById("metricNotes").textContent=`Latest P&L/BS reporting period: ${year}. Reporting basis: ${basis}. ROCE convention: capital employed = total assets less current borrowings, trade payables, other current liabilities and provisions; average of current and prior year. EBITDA uses revenue less materials consumed, stock purchases, inventory changes, employee costs and other expenses. If a required component is blank, the metric is withheld.`;
+}
 function showProfile(c){
  document.getElementById("companyProfile").innerHTML=`<h2>${fmt(c.Company_Name)}</h2><div class="detail-grid">
  ${[["Company ID","Company_ID"],["NSE Symbol","NSE_Symbol"],["BSE Code","BSE_Code"],["ISIN","ISIN"],["Sector","Sector"],["Industry","Industry"],["Sub-industry","Sub_Industry"],["Website","Website"],["Listing Status","Listing_Status"],["Last Verified","Last_Verified"]].map(([l,k])=>`<div class="detail-item"><small>${l}</small><strong>${fmt(c[k])}</strong></div>`).join("")}</div>
  <p class="info">Company master profile. Financial figures below are shown only when matching records exist in the database.</p>`;
  document.getElementById("financialWorkspace").style.display="block";
+ renderFinancialMetrics(c.Company_ID);
  renderFinancialTabs(c.Company_ID);
 }
 function tableHTML(rows,preferred){
