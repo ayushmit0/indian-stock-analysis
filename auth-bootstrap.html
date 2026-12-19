@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Indian Stock Analysis — Admin Setup</title>
+  <style>
+    body{font-family:Arial,sans-serif;background:#f3f5f9;color:#19283d;margin:0;padding:28px}
+    main{max-width:680px;margin:40px auto;background:#fff;padding:28px;border:1px solid #e3e8ef;border-radius:12px}
+    h1{font-size:22px}p{line-height:1.6;color:#536174}
+    button{background:#2869df;color:white;border:0;border-radius:7px;padding:12px 18px;font-size:15px;cursor:pointer}
+    button:disabled{opacity:.55;cursor:not-allowed}
+    pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f7fa;padding:14px;border-radius:8px}
+    .warn{background:#fff7e6;padding:12px;border-radius:8px}
+    #result{display:none}
+  </style>
+</head>
+<body>
+<main>
+  <h1>Admin account setup</h1>
+  <p>This temporary page signs in with Google and displays your Firebase user ID. It does not create an Admin role or grant permissions by itself.</p>
+  <button id="signIn">Sign in with Google</button>
+  <p id="status" aria-live="polite"></p>
+  <section id="result">
+    <h3>Firebase account details</h3>
+    <pre id="details"></pre>
+    <button id="copy">Copy account details</button>
+  </section>
+  <p class="warn"><strong>Keep this page temporary.</strong> After your Admin profile is created and the login integration is tested, delete auth-bootstrap.html from the GitHub repository.</p>
+</main>
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+  import {
+    getAuth, GoogleAuthProvider, signInWithPopup
+  } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyB4xS_Z_OE1FMYWyxiaDDAaRA3Q",
+    authDomain: "indian-stock-analysis-e01d7.firebaseapp.com",
+    projectId: "indian-stock-analysis-e01d7",
+    storageBucket: "indian-stock-analysis-e01d7.firebasestorage.app",
+    messagingSenderId: "887208386108",
+    appId: "1:887208386108:web:440d68dcb0c9a8b4ec2d39"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const provider = new GoogleAuthProvider();
+  const button = document.getElementById("signIn");
+  const status = document.getElementById("status");
+  const result = document.getElementById("result");
+  const details = document.getElementById("details");
+
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    status.textContent = "Opening Google sign-in...";
+    try {
+      const credential = await signInWithPopup(auth, provider);
+      const user = credential.user;
+      const data = {
+        uid: user.uid,
+        email: user.email,
+        displayName: user.displayName || "",
+        emailVerified: user.emailVerified
+      };
+      details.textContent = JSON.stringify(data, null, 2);
+      result.style.display = "block";
+      status.textContent = "Google sign-in successful. Copy these details for the next step.";
+    } catch (error) {
+      status.textContent = "Sign-in failed: " + (error.code || error.message);
+      console.error(error);
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  document.getElementById("copy").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(details.textContent);
+      status.textContent = "Account details copied.";
+    } catch {
+      status.textContent = "Select and copy the account details manually.";
+    }
+  });
+</script>
+</body>
+</html>
