@@ -1200,6 +1200,26 @@ function loadStockDatabase() {
   });
 }
 
+let stockDB = {};
+
+async function initializeStockDatabase() {
+  try {
+    const response = await loadStockDatabase();
+
+    stockDB = response.data;
+
+    console.log("Stock database connected:", stockDB);
+
+    return stockDB;
+
+  } catch (error) {
+    console.error("Database error:", error);
+    alert("Unable to load stock database. Please try again.");
+  }
+}
+
+initializeStockDatabase();
+
 
 </script>
 </body>
