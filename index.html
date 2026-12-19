@@ -741,7 +741,7 @@ function loadCompanies() {
       return;
     }
 
-    companies = response.data || [];
+    companies = response.data?.rows || [];
 
     setConnection("ok", "Connected");
 
