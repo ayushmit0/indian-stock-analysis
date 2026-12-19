@@ -50,6 +50,8 @@ footer{padding:20px;text-align:center;color:var(--muted);font-size:11px}.mobile-
   <button class="nav-btn" data-page="screener">⌕ Stock Screener</button>
   <button class="nav-btn" data-page="comparison">⇄ Comparison</button>
   <button class="nav-btn" data-page="watchlist">☆ Watchlist</button>
+  <button class="nav-btn" data-page="researchNotes">▤ Research Notes</button>
+  <button class="nav-btn" data-page="documents">▧ Documents</button>
   <div class="nav-label">SYSTEM</div><button class="nav-btn" data-page="settings">⚙ Settings</button>
 </aside>
 <div class="main">
@@ -118,6 +120,29 @@ footer{padding:20px;text-align:center;color:var(--muted);font-size:11px}.mobile-
  <div class="card"><div class="toolbar"><select id="watchSelect" class="search"><option value="">Select a company</option></select><button class="action" onclick="addWatch()">Add to Watchlist</button></div><div class="table-wrap"><table><thead><tr><th>Company</th><th>NSE Symbol</th><th>Sector</th><th>Action</th></tr></thead><tbody id="watchTable"><tr><td colspan="4" class="empty">No saved companies.</td></tr></tbody></table></div></div>
 </section>
 
+
+<section class="page" id="researchNotes">
+ <div class="heading"><h1>Research Notes</h1><p>Capture business understanding, management commentary, growth drivers, risks and valuation observations.</p></div>
+ <div class="card" id="noteEditorCard">
+  <h3 class="section-title" id="noteFormHeading">Add Research Note</h3>
+  <div class="toolbar"><input id="noteTitle" class="search" placeholder="Note title" maxlength="160"><select id="noteCompany" style="min-width:190px"><option value="">General / No company</option></select><select id="noteCategory"><option>Business Overview</option><option>Management</option><option>Growth</option><option>Risks</option><option>Valuation</option><option>General</option></select></div>
+  <textarea id="noteContent" rows="6" placeholder="Write your research observations, key points, source references, questions to verify..."></textarea>
+  <div class="toolbar" style="margin-top:12px"><button class="action" id="saveNoteButton">Save Note</button><button class="action secondary" id="cancelNoteEdit" type="button" style="display:none">Cancel Edit</button><span class="info" id="noteFormMessage"></span></div>
+ </div>
+ <div class="card"><h3 class="section-title">Saved Notes</h3><div class="toolbar"><input id="noteSearch" class="search" placeholder="Search title or note content"><select id="noteCategoryFilter"><option value="">All categories</option><option>Business Overview</option><option>Management</option><option>Growth</option><option>Risks</option><option>Valuation</option><option>General</option></select><select id="noteCompanyFilter"><option value="">All companies</option><option value="__general__">General / No company</option></select><button class="action secondary" id="refreshResearchData">Refresh</button></div><div class="table-wrap"><table><thead><tr><th>Title</th><th>Company</th><th>Category</th><th>Updated</th><th>Content</th><th>Actions</th></tr></thead><tbody id="notesTable"><tr><td colspan="6" class="empty">Loading notes...</td></tr></tbody></table></div></div>
+</section>
+<section class="page" id="documents">
+ <div class="heading"><h1>Research Documents</h1><p>Save links to annual reports, investor presentations, conference-call transcripts and other PDFs. Files are hosted externally; this dashboard stores only their links.</p></div>
+ <div class="card" id="documentEditorCard">
+  <h3 class="section-title" id="documentFormHeading">Add Document Link</h3>
+  <div class="toolbar"><input id="documentTitle" class="search" placeholder="Document title" maxlength="180"><select id="documentCompany" style="min-width:190px"><option value="">General / No company</option></select><select id="documentType"><option>Annual Report</option><option>Investor Presentation</option><option>Conference Call Transcript</option><option>Credit Rating Report</option><option>Other</option></select></div>
+  <div class="toolbar"><input id="documentFY" placeholder="Financial year (e.g. FY2025-26)" style="flex:1"><input id="documentUrl" class="search" type="url" placeholder="Paste shareable PDF URL (https://...)"></div>
+  <textarea id="documentDescription" rows="3" placeholder="Optional description, source, or important points"></textarea>
+  <div class="toolbar" style="margin-top:12px"><button class="action" id="saveDocumentButton">Save Document Link</button><button class="action secondary" id="cancelDocumentEdit" type="button" style="display:none">Cancel Edit</button><span class="info" id="documentFormMessage"></span></div>
+ </div>
+ <div class="card"><h3 class="section-title">Saved Documents</h3><div class="toolbar"><input id="documentSearch" class="search" placeholder="Search document title or description"><select id="documentTypeFilter"><option value="">All document types</option><option>Annual Report</option><option>Investor Presentation</option><option>Conference Call Transcript</option><option>Credit Rating Report</option><option>Other</option></select><select id="documentCompanyFilter"><option value="">All companies</option><option value="__general__">General / No company</option></select><button class="action secondary" id="refreshDocuments">Refresh</button></div><div class="table-wrap"><table><thead><tr><th>Title</th><th>Company</th><th>Type</th><th>Financial Year</th><th>Updated</th><th>PDF</th><th>Actions</th></tr></thead><tbody id="documentsTable"><tr><td colspan="7" class="empty">Loading documents...</td></tr></tbody></table></div></div>
+</section>
+
 <section class="page" id="settings">
  <div class="heading"><h1>Settings</h1><p>Website and database configuration.</p></div>
  <div class="card"><h3 class="section-title">Database Connection</h3><p class="info">Authenticated Firestore database connection status</p><p id="settingsStatus">Checking...</p><button class="action" onclick="loadStockDatabase()">Test Connection / Refresh Data</button><p class="info" id="lastUpdated"></p></div>
@@ -125,14 +150,14 @@ footer{padding:20px;text-align:center;color:var(--muted);font-size:11px}.mobile-
  <div class="card"><h3 class="section-title">Platform Information</h3><p class="info">Platform: Indian Stock Research<br>Database: Google Firestore<br>Data entry: Google Sheets via Apps Script<br>Authentication: Firebase Google Sign-in<br>Frontend: HTML, CSS and JavaScript<br>Hosting: GitHub Pages<br>Market Coverage: NSE + BSE</p></div>
 </section>
 </main>
-<footer>Indian Stock Research Platform | Version 4.0 — Private Workspace</footer>
+<footer>Indian Stock Research Platform | Version 5.0 — Private Workspace</footer>
 </div></div>
 </div>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
-import { getFirestore, doc, getDoc, collection, getDocs } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import { getFirestore, doc, getDoc, collection, getDocs, addDoc, updateDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyB4xS_Z_OE1FMYWyxiaDDAaRwQP3GLwA3Q",
@@ -152,9 +177,13 @@ let currentRole = null;
 let stockDB = {};
 let companies = [];
 let watchlist = [];
+let researchNotes = [];
+let researchDocuments = [];
+let editingNoteId = null;
+let editingDocumentId = null;
 try { watchlist = JSON.parse(localStorage.getItem("stockWatchlist") || "[]"); } catch(e) { watchlist = []; }
 
-const pageNames = {dashboard:"Dashboard",companies:"Companies",analysis:"Fundamental Analysis",screener:"Stock Screener",comparison:"Comparison",watchlist:"Watchlist",settings:"Settings"};
+const pageNames = {dashboard:"Dashboard",companies:"Companies",analysis:"Fundamental Analysis",screener:"Stock Screener",comparison:"Comparison",watchlist:"Watchlist",researchNotes:"Research Notes",documents:"Documents",settings:"Settings"};
 document.querySelectorAll(".nav-btn").forEach(b => b.addEventListener("click", () => showPage(b.dataset.page)));
 function showPage(page) {
  document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
@@ -212,6 +241,7 @@ function populateSelectors(){
  const sectors=[...new Set(companies.map(c=>c.Sector).filter(Boolean))].sort();
  ["sectorFilter","screenSector"].forEach(id=>{const el=document.getElementById(id),old=el.value;el.innerHTML='<option value="">All sectors</option>'+sectors.map(s=>`<option value="${safe(s)}">${safe(s)}</option>`).join("");el.value=old});
  ["analysisCompany","compareOne","compareTwo","watchSelect"].forEach(id=>{const el=document.getElementById(id),placeholder=el.options[0]?.textContent||"Select company",old=el.value;el.innerHTML=`<option value="">${safe(placeholder)}</option>`+companies.map(c=>`<option value="${safe(c.Company_ID)}">${safe(c.Company_Name)}${c.NSE_Symbol?" ("+safe(c.NSE_Symbol)+")":""}</option>`).join("");if([...el.options].some(o=>o.value===old))el.value=old});
+ populateResearchCompanySelectors();
 }
 function selectCompany(id){const c=companies.find(x=>String(x.Company_ID)===String(id));if(!c)return;showPage("analysis");document.getElementById("analysisCompany").value=c.Company_ID;showProfile(c)}
 document.getElementById("analysisCompany").addEventListener("change",function(){const c=companies.find(x=>String(x.Company_ID)===this.value);if(c)showProfile(c);else{document.getElementById("companyProfile").innerHTML="";document.getElementById("financialWorkspace").style.display="none"}});
@@ -358,6 +388,68 @@ document.getElementById("sectorFilter").addEventListener("change",renderCompanie
 document.getElementById("screenSearch").addEventListener("input",renderScreener);
 document.getElementById("screenSector").addEventListener("change",renderScreener);
 document.getElementById("dashboardSearch").addEventListener("keydown",e=>{if(e.key==="Enter"){showPage("companies");document.getElementById("companySearch").value=e.target.value;renderCompanies()}});
+
+function canResearch(){return currentRole==="Admin"||currentRole==="Researcher"}
+function canAdmin(){return currentRole==="Admin"}
+function dateLabel(value){try{if(!value)return "—";const d=value.toDate?value.toDate():new Date(value);return Number.isNaN(d.getTime())?"—":d.toLocaleDateString()}catch(e){return "—"}}
+function companyNameFor(id){const c=companies.find(x=>String(x.Company_ID)===String(id));return c?.Company_Name||"General"}
+function populateResearchCompanySelectors(){
+ const defs=[["noteCompany","General / No company"],["documentCompany","General / No company"],["noteCompanyFilter","All companies"],["documentCompanyFilter","All companies"]];
+ defs.forEach(([id,label])=>{const el=document.getElementById(id);if(!el)return;const old=el.value;const general=id.endsWith("Filter")?'<option value="__general__">General / No company</option>':'<option value="">General / No company</option>';const all=id.endsWith("Filter")?'<option value="">All companies</option>':'';el.innerHTML=all+general+companies.map(c=>`<option value="${safe(c.Company_ID)}">${safe(c.Company_Name)}${c.NSE_Symbol?" ("+safe(c.NSE_Symbol)+")":""}</option>`).join("");if([...el.options].some(o=>o.value===old))el.value=old;});
+}
+function applyResearchPermissions(){
+ document.getElementById("noteEditorCard").style.display=canResearch()?"block":"none";
+ document.getElementById("documentEditorCard").style.display=canResearch()?"block":"none";
+}
+async function loadResearchData(){
+ const notesBody=document.getElementById("notesTable"),docsBody=document.getElementById("documentsTable");
+ try{
+  const [ns,ds]=await Promise.all([getDocs(collection(db,"researchNotes")),getDocs(collection(db,"documents"))]);
+  researchNotes=ns.docs.map(d=>({id:d.id,...d.data()}));researchDocuments=ds.docs.map(d=>({id:d.id,...d.data()}));
+  applyResearchPermissions();renderResearchNotes();renderResearchDocuments();
+ }catch(error){console.error("Research data load failed",error);notesBody.innerHTML=`<tr><td colspan="6" class="empty">Could not load notes: ${safe(error.code||error.message)}</td></tr>`;docsBody.innerHTML=`<tr><td colspan="7" class="empty">Could not load documents: ${safe(error.code||error.message)}</td></tr>`;}
+}
+function renderResearchNotes(){
+ const q=(document.getElementById("noteSearch").value||"").toLowerCase(),cat=document.getElementById("noteCategoryFilter").value,co=document.getElementById("noteCompanyFilter").value;
+ const rows=researchNotes.filter(n=>(!cat||n.category===cat)&&(!co||(co==="__general__"?!n.companyId:String(n.companyId)===co))&&(`${n.title||""} ${n.content||""} ${n.companyName||""}`.toLowerCase().includes(q))).sort((a,b)=>((b.updatedAt?.seconds||0)-(a.updatedAt?.seconds||0)));
+ document.getElementById("notesTable").innerHTML=rows.map(n=>`<tr><td><strong>${safe(n.title)}</strong></td><td>${safe(n.companyName||"General")}</td><td><span class="pill">${safe(n.category||"General")}</span></td><td>${dateLabel(n.updatedAt||n.createdAt)}</td><td style="white-space:normal;min-width:220px;max-width:360px">${safe(String(n.content||"").slice(0,180))}${String(n.content||"").length>180?"…":""}</td><td>${canResearch()?`<button class="action secondary" data-note-edit="${safe(n.id)}">Edit</button> `:""}${canAdmin()?`<button class="action secondary" data-note-delete="${safe(n.id)}">Delete</button>`:""}</td></tr>`).join("")||'<tr><td colspan="6" class="empty">No notes match your filters.</td></tr>';
+}
+function resetNoteForm(){editingNoteId=null;document.getElementById("noteTitle").value="";document.getElementById("noteCompany").value="";document.getElementById("noteCategory").value="Business Overview";document.getElementById("noteContent").value="";document.getElementById("noteFormHeading").textContent="Add Research Note";document.getElementById("saveNoteButton").textContent="Save Note";document.getElementById("cancelNoteEdit").style.display="none";document.getElementById("noteFormMessage").textContent="";}
+async function saveResearchNote(){
+ if(!canResearch())return;const title=document.getElementById("noteTitle").value.trim(),content=document.getElementById("noteContent").value.trim(),companyId=document.getElementById("noteCompany").value,category=document.getElementById("noteCategory").value;
+ if(!title||!content){alert("Enter both a note title and note content.");return;}
+ const company=companies.find(c=>String(c.Company_ID)===String(companyId));const payload={title,content,companyId:companyId||"",companyName:company?.Company_Name||"General",category,updatedAt:serverTimestamp()};const btn=document.getElementById("saveNoteButton");btn.disabled=true;
+ try{if(editingNoteId)await updateDoc(doc(db,"researchNotes",editingNoteId),payload);else await addDoc(collection(db,"researchNotes"),{...payload,createdAt:serverTimestamp(),createdBy:currentUser.uid,createdByEmail:currentUser.email||""});resetNoteForm();await loadResearchData();}
+ catch(error){console.error(error);document.getElementById("noteFormMessage").textContent="Save failed: "+(error.code||error.message);}
+ finally{btn.disabled=false;}
+}
+function editResearchNote(id){if(!canResearch())return;const n=researchNotes.find(x=>x.id===id);if(!n)return;editingNoteId=id;document.getElementById("noteTitle").value=n.title||"";document.getElementById("noteCompany").value=n.companyId||"";document.getElementById("noteCategory").value=n.category||"General";document.getElementById("noteContent").value=n.content||"";document.getElementById("noteFormHeading").textContent="Edit Research Note";document.getElementById("saveNoteButton").textContent="Update Note";document.getElementById("cancelNoteEdit").style.display="inline-block";document.getElementById("noteFormMessage").textContent="Editing selected note.";document.getElementById("noteTitle").focus();}
+async function deleteResearchNote(id){if(!canAdmin()||!confirm("Delete this research note permanently?"))return;try{await deleteDoc(doc(db,"researchNotes",id));await loadResearchData();}catch(error){alert("Delete failed: "+(error.code||error.message));}}
+function renderResearchDocuments(){
+ const q=(document.getElementById("documentSearch").value||"").toLowerCase(),type=document.getElementById("documentTypeFilter").value,co=document.getElementById("documentCompanyFilter").value;
+ const rows=researchDocuments.filter(d=>(!type||d.documentType===type)&&(!co||(co==="__general__"?!d.companyId:String(d.companyId)===co))&&(`${d.title||""} ${d.description||""} ${d.companyName||""}`.toLowerCase().includes(q))).sort((a,b)=>((b.updatedAt?.seconds||0)-(a.updatedAt?.seconds||0)));
+ document.getElementById("documentsTable").innerHTML=rows.map(d=>`<tr><td><strong>${safe(d.title)}</strong></td><td>${safe(d.companyName||"General")}</td><td>${safe(d.documentType||"Other")}</td><td>${safe(d.financialYear||"—")}</td><td>${dateLabel(d.updatedAt||d.createdAt)}</td><td><a href="${safe(d.pdfUrl)}" target="_blank" rel="noopener noreferrer">Open PDF</a></td><td>${canResearch()?`<button class="action secondary" data-document-edit="${safe(d.id)}">Edit</button> `:""}${canAdmin()?`<button class="action secondary" data-document-delete="${safe(d.id)}">Delete</button>`:""}</td></tr>`).join("")||'<tr><td colspan="7" class="empty">No documents match your filters.</td></tr>';
+}
+function resetDocumentForm(){editingDocumentId=null;document.getElementById("documentTitle").value="";document.getElementById("documentCompany").value="";document.getElementById("documentType").value="Annual Report";document.getElementById("documentFY").value="";document.getElementById("documentUrl").value="";document.getElementById("documentDescription").value="";document.getElementById("documentFormHeading").textContent="Add Document Link";document.getElementById("saveDocumentButton").textContent="Save Document Link";document.getElementById("cancelDocumentEdit").style.display="none";document.getElementById("documentFormMessage").textContent="";}
+async function saveResearchDocument(){
+ if(!canResearch())return;const title=document.getElementById("documentTitle").value.trim(),companyId=document.getElementById("documentCompany").value,documentType=document.getElementById("documentType").value,financialYear=document.getElementById("documentFY").value.trim(),pdfUrl=document.getElementById("documentUrl").value.trim(),description=document.getElementById("documentDescription").value.trim();
+ if(!title||!pdfUrl){alert("Enter a document title and PDF link.");return;}let parsed;try{parsed=new URL(pdfUrl);}catch(e){alert("Enter a valid PDF link beginning with https:// or http://.");return;}if(!["https:","http:"].includes(parsed.protocol)){alert("Only http/https links are accepted.");return;}
+ const company=companies.find(c=>String(c.Company_ID)===String(companyId));const payload={title,companyId:companyId||"",companyName:company?.Company_Name||"General",documentType,financialYear,pdfUrl,description,updatedAt:serverTimestamp()};const btn=document.getElementById("saveDocumentButton");btn.disabled=true;
+ try{if(editingDocumentId)await updateDoc(doc(db,"documents",editingDocumentId),payload);else await addDoc(collection(db,"documents"),{...payload,createdAt:serverTimestamp(),createdBy:currentUser.uid,createdByEmail:currentUser.email||""});resetDocumentForm();await loadResearchData();}
+ catch(error){console.error(error);document.getElementById("documentFormMessage").textContent="Save failed: "+(error.code||error.message);}
+ finally{btn.disabled=false;}
+}
+function editResearchDocument(id){if(!canResearch())return;const d=researchDocuments.find(x=>x.id===id);if(!d)return;editingDocumentId=id;document.getElementById("documentTitle").value=d.title||"";document.getElementById("documentCompany").value=d.companyId||"";document.getElementById("documentType").value=d.documentType||"Other";document.getElementById("documentFY").value=d.financialYear||"";document.getElementById("documentUrl").value=d.pdfUrl||"";document.getElementById("documentDescription").value=d.description||"";document.getElementById("documentFormHeading").textContent="Edit Document Link";document.getElementById("saveDocumentButton").textContent="Update Document";document.getElementById("cancelDocumentEdit").style.display="inline-block";document.getElementById("documentFormMessage").textContent="Editing selected document.";document.getElementById("documentTitle").focus();}
+async function deleteResearchDocument(id){if(!canAdmin()||!confirm("Delete this document record? The external PDF itself will not be deleted."))return;try{await deleteDoc(doc(db,"documents",id));await loadResearchData();}catch(error){alert("Delete failed: "+(error.code||error.message));}}
+document.getElementById("saveNoteButton").addEventListener("click",saveResearchNote);document.getElementById("cancelNoteEdit").addEventListener("click",resetNoteForm);
+document.getElementById("saveDocumentButton").addEventListener("click",saveResearchDocument);document.getElementById("cancelDocumentEdit").addEventListener("click",resetDocumentForm);
+["noteSearch","noteCategoryFilter","noteCompanyFilter"].forEach(id=>document.getElementById(id).addEventListener(id==="noteSearch"?"input":"change",renderResearchNotes));
+["documentSearch","documentTypeFilter","documentCompanyFilter"].forEach(id=>document.getElementById(id).addEventListener(id==="documentSearch"?"input":"change",renderResearchDocuments));
+document.getElementById("refreshResearchData").addEventListener("click",loadResearchData);document.getElementById("refreshDocuments").addEventListener("click",loadResearchData);
+document.getElementById("notesTable").addEventListener("click",e=>{const edit=e.target.closest("[data-note-edit]"),del=e.target.closest("[data-note-delete]");if(edit)editResearchNote(edit.dataset.noteEdit);if(del)deleteResearchNote(del.dataset.noteDelete);});
+document.getElementById("documentsTable").addEventListener("click",e=>{const edit=e.target.closest("[data-document-edit]"),del=e.target.closest("[data-document-delete]");if(edit)editResearchDocument(edit.dataset.documentEdit);if(del)deleteResearchDocument(del.dataset.documentDelete);});
+
+window.toggleMenu=toggleMenu;window.goToCompanies=goToCompanies;window.loadStockDatabase=loadStockDatabase;window.selectCompany=selectCompany;window.renderScreener=renderScreener;window.compareCompanies=compareCompanies;window.addWatch=addWatch;window.removeWatch=removeWatch;
 // Authentication gate: only active users with an approved Firestore profile can enter.
 const authGate=document.getElementById("authGate");
 const appShell=document.getElementById("appShell");
@@ -390,6 +482,7 @@ onAuthStateChanged(auth,async(user)=>{
   document.getElementById("signedInUser").textContent=(profile.displayName||user.displayName||user.email)+" · "+currentRole;
   showApp();
   await loadStockDatabase();
+  await loadResearchData();
  }catch(error){
   console.error("User access check failed",error);
   await signOut(auth);
