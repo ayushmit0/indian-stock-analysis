@@ -83,6 +83,15 @@ footer{padding:20px;text-align:center;color:var(--muted);font-size:11px}.mobile-
  <div class="heading"><h1>Fundamental Analysis</h1><p>Company profile, annual financial statements, quarterly results, ownership and market data.</p></div>
  <div class="card"><h3 class="section-title">Select a Company</h3><select id="analysisCompany" style="width:100%"><option value="">Select company</option></select><div id="companyProfile" style="margin-top:20px"><p class="info">Select a company to view its financial information.</p></div></div>
  <div id="financialWorkspace" style="display:none">
+  <div class="card" id="companyResearchPanel">
+   <h3 class="section-title">Company Research Library</h3>
+   <p class="info">Research notes and document links saved for this company.</p>
+   <div class="toolbar" style="margin-bottom:14px"><button class="action" id="addCompanyNoteButton" type="button">Add Note for This Company</button><button class="action secondary" id="addCompanyDocumentButton" type="button">Add PDF Link for This Company</button></div>
+   <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px">
+    <div><h4 class="section-title">Research Notes <span class="pill" id="companyNoteCount">0</span></h4><div id="companyResearchNotes"><p class="empty">Select a company.</p></div></div>
+    <div><h4 class="section-title">Research Documents <span class="pill" id="companyDocumentCount">0</span></h4><div id="companyResearchDocuments"><p class="empty">Select a company.</p></div></div>
+   </div>
+  </div>
   <div class="card">
    <h3 class="section-title">Calculated Financial Metrics</h3>
    <p class="info">Calculated from available annual statements. Metrics remain unavailable when required inputs are missing. Review the reporting basis and source before using them.</p>
@@ -150,7 +159,7 @@ footer{padding:20px;text-align:center;color:var(--muted);font-size:11px}.mobile-
  <div class="card"><h3 class="section-title">Platform Information</h3><p class="info">Platform: Indian Stock Research<br>Database: Google Firestore<br>Data entry: Google Sheets via Apps Script<br>Authentication: Firebase Google Sign-in<br>Frontend: HTML, CSS and JavaScript<br>Hosting: GitHub Pages<br>Market Coverage: NSE + BSE</p></div>
 </section>
 </main>
-<footer>Indian Stock Research Platform | Version 5.0 — Private Workspace</footer>
+<footer>Indian Stock Research Platform | Version 5.1 — Company Research Workspace</footer>
 </div></div>
 </div>
 
@@ -181,6 +190,7 @@ let researchNotes = [];
 let researchDocuments = [];
 let editingNoteId = null;
 let editingDocumentId = null;
+let activeResearchCompanyId = null;
 try { watchlist = JSON.parse(localStorage.getItem("stockWatchlist") || "[]"); } catch(e) { watchlist = []; }
 
 const pageNames = {dashboard:"Dashboard",companies:"Companies",analysis:"Fundamental Analysis",screener:"Stock Screener",comparison:"Comparison",watchlist:"Watchlist",researchNotes:"Research Notes",documents:"Documents",settings:"Settings"};
@@ -348,6 +358,8 @@ function showProfile(c){
  ${[["Company ID","Company_ID"],["NSE Symbol","NSE_Symbol"],["BSE Code","BSE_Code"],["ISIN","ISIN"],["Sector","Sector"],["Industry","Industry"],["Sub-industry","Sub_Industry"],["Website","Website"],["Listing Status","Listing_Status"],["Last Verified","Last_Verified"]].map(([l,k])=>`<div class="detail-item"><small>${l}</small><strong>${fmt(c[k])}</strong></div>`).join("")}</div>
  <p class="info">Company master profile. Financial figures below are shown only when matching records exist in the database.</p>`;
  document.getElementById("financialWorkspace").style.display="block";
+ activeResearchCompanyId=String(c.Company_ID);
+ renderCompanyResearch(activeResearchCompanyId);
  renderFinancialMetrics(c.Company_ID);
  renderFinancialTabs(c.Company_ID);
 }
@@ -400,15 +412,29 @@ function populateResearchCompanySelectors(){
 function applyResearchPermissions(){
  document.getElementById("noteEditorCard").style.display=canResearch()?"block":"none";
  document.getElementById("documentEditorCard").style.display=canResearch()?"block":"none";
+ document.getElementById("addCompanyNoteButton").style.display=canResearch()?"inline-block":"none";
+ document.getElementById("addCompanyDocumentButton").style.display=canResearch()?"inline-block":"none";
 }
 async function loadResearchData(){
  const notesBody=document.getElementById("notesTable"),docsBody=document.getElementById("documentsTable");
  try{
   const [ns,ds]=await Promise.all([getDocs(collection(db,"researchNotes")),getDocs(collection(db,"documents"))]);
   researchNotes=ns.docs.map(d=>({id:d.id,...d.data()}));researchDocuments=ds.docs.map(d=>({id:d.id,...d.data()}));
-  applyResearchPermissions();renderResearchNotes();renderResearchDocuments();
+  applyResearchPermissions();renderResearchNotes();renderResearchDocuments();renderCompanyResearch(activeResearchCompanyId);
  }catch(error){console.error("Research data load failed",error);notesBody.innerHTML=`<tr><td colspan="6" class="empty">Could not load notes: ${safe(error.code||error.message)}</td></tr>`;docsBody.innerHTML=`<tr><td colspan="7" class="empty">Could not load documents: ${safe(error.code||error.message)}</td></tr>`;}
 }
+function renderCompanyResearch(companyId){
+ const notesBox=document.getElementById("companyResearchNotes"),docsBox=document.getElementById("companyResearchDocuments");
+ if(!notesBox||!docsBox)return;
+ if(!companyId){notesBox.innerHTML='<p class="empty">Select a company to view its research notes.</p>';docsBox.innerHTML='<p class="empty">Select a company to view its documents.</p>';return;}
+ const notes=researchNotes.filter(n=>String(n.companyId||"")===String(companyId)).sort((a,b)=>((b.updatedAt?.seconds||0)-(a.updatedAt?.seconds||0)));
+ const docs=researchDocuments.filter(d=>String(d.companyId||"")===String(companyId)).sort((a,b)=>((b.updatedAt?.seconds||0)-(a.updatedAt?.seconds||0)));
+ document.getElementById("companyNoteCount").textContent=notes.length;
+ document.getElementById("companyDocumentCount").textContent=docs.length;
+ notesBox.innerHTML=notes.map(n=>`<div class="detail-item" style="margin-bottom:10px"><strong>${safe(n.title||"Untitled note")}</strong><small>${safe(n.category||"General")} · ${dateLabel(n.updatedAt||n.createdAt)}</small><p style="white-space:pre-wrap;margin:7px 0">${safe(String(n.content||"").slice(0,420))}${String(n.content||"").length>420?"…":""}</p>${canResearch()?`<button class="action secondary" data-company-note-edit="${safe(n.id)}">Edit note</button>`:""}</div>`).join("")||'<p class="empty">No research notes saved for this company yet.</p>';
+ docsBox.innerHTML=docs.map(d=>`<div class="detail-item" style="margin-bottom:10px"><strong>${safe(d.title||"Untitled document")}</strong><small>${safe(d.documentType||"Other")} · ${safe(d.financialYear||"Year not specified")} · ${dateLabel(d.updatedAt||d.createdAt)}</small>${d.description?`<p style="margin:7px 0">${safe(d.description)}</p>`:""}<p><a href="${safe(d.pdfUrl||"")}" target="_blank" rel="noopener noreferrer">Open PDF</a></p>${canResearch()?`<button class="action secondary" data-company-document-edit="${safe(d.id)}">Edit link</button>`:""}</div>`).join("")||'<p class="empty">No documents saved for this company yet.</p>';
+}
+
 function renderResearchNotes(){
  const q=(document.getElementById("noteSearch").value||"").toLowerCase(),cat=document.getElementById("noteCategoryFilter").value,co=document.getElementById("noteCompanyFilter").value;
  const rows=researchNotes.filter(n=>(!cat||n.category===cat)&&(!co||(co==="__general__"?!n.companyId:String(n.companyId)===co))&&(`${n.title||""} ${n.content||""} ${n.companyName||""}`.toLowerCase().includes(q))).sort((a,b)=>((b.updatedAt?.seconds||0)-(a.updatedAt?.seconds||0)));
@@ -441,6 +467,10 @@ async function saveResearchDocument(){
 }
 function editResearchDocument(id){if(!canResearch())return;const d=researchDocuments.find(x=>x.id===id);if(!d)return;editingDocumentId=id;document.getElementById("documentTitle").value=d.title||"";document.getElementById("documentCompany").value=d.companyId||"";document.getElementById("documentType").value=d.documentType||"Other";document.getElementById("documentFY").value=d.financialYear||"";document.getElementById("documentUrl").value=d.pdfUrl||"";document.getElementById("documentDescription").value=d.description||"";document.getElementById("documentFormHeading").textContent="Edit Document Link";document.getElementById("saveDocumentButton").textContent="Update Document";document.getElementById("cancelDocumentEdit").style.display="inline-block";document.getElementById("documentFormMessage").textContent="Editing selected document.";document.getElementById("documentTitle").focus();}
 async function deleteResearchDocument(id){if(!canAdmin()||!confirm("Delete this document record? The external PDF itself will not be deleted."))return;try{await deleteDoc(doc(db,"documents",id));await loadResearchData();}catch(error){alert("Delete failed: "+(error.code||error.message));}}
+document.getElementById("addCompanyNoteButton").addEventListener("click",()=>{if(!canResearch())return;resetNoteForm();showPage("researchNotes");document.getElementById("noteCompany").value=activeResearchCompanyId||"";document.getElementById("noteTitle").focus();});
+document.getElementById("addCompanyDocumentButton").addEventListener("click",()=>{if(!canResearch())return;resetDocumentForm();showPage("documents");document.getElementById("documentCompany").value=activeResearchCompanyId||"";document.getElementById("documentTitle").focus();});
+document.getElementById("companyResearchNotes").addEventListener("click",e=>{const b=e.target.closest("[data-company-note-edit]");if(b){editResearchNote(b.dataset.companyNoteEdit);showPage("researchNotes");}});
+document.getElementById("companyResearchDocuments").addEventListener("click",e=>{const b=e.target.closest("[data-company-document-edit]");if(b){editResearchDocument(b.dataset.companyDocumentEdit);showPage("documents");}});
 document.getElementById("saveNoteButton").addEventListener("click",saveResearchNote);document.getElementById("cancelNoteEdit").addEventListener("click",resetNoteForm);
 document.getElementById("saveDocumentButton").addEventListener("click",saveResearchDocument);document.getElementById("cancelDocumentEdit").addEventListener("click",resetDocumentForm);
 ["noteSearch","noteCategoryFilter","noteCompanyFilter"].forEach(id=>document.getElementById(id).addEventListener(id==="noteSearch"?"input":"change",renderResearchNotes));
