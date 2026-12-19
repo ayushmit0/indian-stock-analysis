@@ -21,11 +21,25 @@ button.action{border:none;background:var(--blue);color:white;border-radius:7px;p
 .tabs{display:flex;gap:7px;flex-wrap:wrap;margin:15px 0}.tab-btn{border:1px solid var(--border);background:#fff;padding:9px 13px;border-radius:7px;cursor:pointer;font-size:12px}.tab-btn.active{background:#eaf0fb;color:var(--blue);border-color:#cbdaf8}
 .panel{display:none}.panel.active{display:block}.muted{color:var(--muted)}.pill{display:inline-block;padding:4px 8px;background:#eef3fb;border-radius:20px;font-size:11px}
 footer{padding:20px;text-align:center;color:var(--muted);font-size:11px}.mobile-menu{display:none}
+#authGate{min-height:100vh;display:none;align-items:center;justify-content:center;padding:24px;background:var(--bg)}
+.auth-card{width:min(440px,100%);background:#fff;border:1px solid var(--border);border-radius:14px;padding:30px;box-shadow:0 12px 35px rgba(23,40,63,.08)}
+.auth-card h1{font-size:23px;margin:0 0 8px}.auth-card p{font-size:13px;line-height:1.65;color:var(--muted)}
+.auth-card button{width:100%;margin-top:12px}.auth-message{margin-top:14px;padding:11px;border-radius:7px;background:#f4f6fa;color:var(--text);font-size:12px;line-height:1.5;display:none}
+#appShell{display:none}.account-chip{display:flex;align-items:center;gap:9px}.account-chip span{font-size:12px;color:var(--text)}.account-chip button{padding:8px 11px;font-size:11px}
 @media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}.sidebar{width:210px}}
 @media(max-width:650px){.layout{display:block}.sidebar{display:none;width:100%}.sidebar.open{display:flex}.mobile-menu{display:inline-block}.topbar{padding:0 15px}.content{padding:18px 13px}.grid{grid-template-columns:repeat(2,1fr)}.metric{font-size:21px}.detail-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
+<section id="authGate">
+ <div class="auth-card">
+  <h1>Indian Stock Research</h1>
+  <p>Sign in with an approved Google account to access the private research dashboard.</p>
+  <button class="action" id="googleSignIn">Sign in with Google</button>
+  <div class="auth-message" id="authMessage" role="status"></div>
+ </div>
+</section>
+<div id="appShell">
 <div class="layout">
 <aside class="sidebar" id="sidebar">
   <div class="brand">STOCK RESEARCH<span>Indian Equity Research Platform</span></div>
@@ -41,7 +55,7 @@ footer{padding:20px;text-align:center;color:var(--muted);font-size:11px}.mobile-
 <div class="main">
 <header class="topbar">
  <div style="display:flex;align-items:center;gap:12px"><button class="action mobile-menu" onclick="toggleMenu()">☰</button><h2 id="pageTitle">Dashboard</h2></div>
- <div class="topbar-right"><span class="status"><span class="dot" id="connectionDot"></span><span id="connectionText">Connecting...</span></span></div>
+ <div class="topbar-right"><span class="status"><span class="dot" id="connectionDot"></span><span id="connectionText">Checking database...</span></span><div class="account-chip"><span id="signedInUser"></span><button class="action secondary" id="signOutButton">Sign out</button></div></div>
 </header>
 <main class="content">
 <section class="page active" id="dashboard">
@@ -106,18 +120,35 @@ footer{padding:20px;text-align:center;color:var(--muted);font-size:11px}.mobile-
 
 <section class="page" id="settings">
  <div class="heading"><h1>Settings</h1><p>Website and database configuration.</p></div>
- <div class="card"><h3 class="section-title">Database Connection</h3><p class="info">Google Sheets Apps Script API connection status</p><p id="settingsStatus">Checking...</p><button class="action" onclick="loadStockDatabase()">Test Connection / Refresh Data</button><p class="info" id="lastUpdated"></p></div>
+ <div class="card"><h3 class="section-title">Database Connection</h3><p class="info">Authenticated Firestore database connection status</p><p id="settingsStatus">Checking...</p><button class="action" onclick="loadStockDatabase()">Test Connection / Refresh Data</button><p class="info" id="lastUpdated"></p></div>
  <div class="card"><h3 class="section-title">Data Integrity</h3><p class="info">This dashboard displays values entered in your Google Sheets. It does not invent missing financial values or treat blank cells as zero. Verify source links, reporting periods, units and consolidated/standalone basis before relying on a figure.</p></div>
- <div class="card"><h3 class="section-title">Platform Information</h3><p class="info">Platform: Indian Stock Research<br>Database: Google Sheets<br>Backend: Google Apps Script<br>Frontend: HTML, CSS and JavaScript<br>Hosting: GitHub Pages<br>Market Coverage: NSE + BSE</p></div>
+ <div class="card"><h3 class="section-title">Platform Information</h3><p class="info">Platform: Indian Stock Research<br>Database: Google Firestore<br>Data entry: Google Sheets via Apps Script<br>Authentication: Firebase Google Sign-in<br>Frontend: HTML, CSS and JavaScript<br>Hosting: GitHub Pages<br>Market Coverage: NSE + BSE</p></div>
 </section>
 </main>
-<footer>Indian Stock Research Platform | Version 3.0</footer>
+<footer>Indian Stock Research Platform | Version 4.0 — Private Workspace</footer>
 </div></div>
+</div>
 
-<script>
-// Keep this API URL unchanged unless you redeploy your Apps Script.
-const API_URL = "https://script.google.com/macros/s/AKfycbwmuX_6-sorDQnqgWnAsNtrv-ccd_wkUcNzDONxuOWaO9t05tepuMOdCWs3WfyWgaIVtQ/exec";
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import { getFirestore, doc, getDoc, collection, getDocs } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
+const firebaseConfig = {
+  apiKey: "AIzaSyB4x_S_Z_OE1FMYWyxiaDDAaRwQP3GLwA3Q",
+  authDomain: "indian-stock-analysis-e01d7.firebaseapp.com",
+  projectId: "indian-stock-analysis-e01d7",
+  storageBucket: "indian-stock-analysis-e01d7.firebasestorage.app",
+  messagingSenderId: "887208386108",
+  appId: "1:887208386108:web:440d68dcb0c9a8b4ec2d39"
+};
+const firebaseApp = initializeApp(firebaseConfig);
+const auth = getAuth(firebaseApp);
+const db = getFirestore(firebaseApp);
+const googleProvider = new GoogleAuthProvider();
+
+let currentUser = null;
+let currentRole = null;
 let stockDB = {};
 let companies = [];
 let watchlist = [];
@@ -142,25 +173,25 @@ function setConnection(state,message){
  document.getElementById("connectionText").textContent=message;document.getElementById("settingsStatus").textContent=message;
 }
 function sheetRows(name){const s=stockDB[name];return s&&Array.isArray(s.rows)?s.rows:[]}
-function loadStockDatabase(){
- setConnection("loading","Connecting...");
- const callback="stockResearchCB_"+Date.now()+"_"+Math.floor(Math.random()*100000);
- const script=document.createElement("script");let finished=false;
- const cleanup=()=>{if(finished)return;finished=true;clearTimeout(timer);delete window[callback];script.remove()};
- const timer=setTimeout(()=>{cleanup();setConnection("error","Connection timed out")},25000);
- window[callback]=(response)=>{
-  cleanup();
-  if(!response||!response.success){setConnection("error",response?.error||"Database error");return}
-  stockDB=response.data||{};
+async function loadStockDatabase(){
+ setConnection("loading","Loading secured Firestore data...");
+ try {
+  const mapping={Companies:"companies",Annual_PL:"annual_pl",Annual_BS:"annual_bs",Annual_CF:"annual_cf",Quarterly:"quarterly",Shareholding:"shareholding",Market_Data:"market_data",Corporate_Actions:"corporate_actions"};
+  const next={};
+  for(const [sheet,collectionName] of Object.entries(mapping)){
+   const snap=await getDocs(collection(db,collectionName));
+   next[sheet]={rows:snap.docs.map(d=>({...d.data(),_documentId:d.id}))};
+  }
+  stockDB=next;
   companies=sheetRows("Companies");
-  setConnection("ok","Connected");
-  document.getElementById("lastUpdated").textContent="Last loaded: "+new Date(response.timestamp||Date.now()).toLocaleString();
+  setConnection("ok","Secure database connected");
+  document.getElementById("lastUpdated").textContent="Last loaded: "+new Date().toLocaleString();
   updateDashboard();renderCompanies();populateSelectors();renderScreener();renderWatchlist();
-  console.log("Stock research database loaded",stockDB);
- };
- script.onerror=()=>{cleanup();setConnection("error","Unable to connect to Google Sheets API")};
- const url=new URL(API_URL);url.searchParams.set("action","all");url.searchParams.set("callback",callback);
- script.src=url.toString();document.body.appendChild(script);
+  console.log("Secured Firestore database loaded",stockDB);
+ } catch(error) {
+  console.error("Firestore read failed",error);
+  setConnection("error","Database access failed: "+(error.code||error.message));
+ }
 }
 function updateDashboard(){
  document.getElementById("totalCompanies").textContent=companies.length;
@@ -327,7 +358,44 @@ document.getElementById("sectorFilter").addEventListener("change",renderCompanie
 document.getElementById("screenSearch").addEventListener("input",renderScreener);
 document.getElementById("screenSector").addEventListener("change",renderScreener);
 document.getElementById("dashboardSearch").addEventListener("keydown",e=>{if(e.key==="Enter"){showPage("companies");document.getElementById("companySearch").value=e.target.value;renderCompanies()}});
-loadStockDatabase();
+// Authentication gate: only active users with an approved Firestore profile can enter.
+const authGate=document.getElementById("authGate");
+const appShell=document.getElementById("appShell");
+const authMessage=document.getElementById("authMessage");
+function showAuthMessage(message){authMessage.textContent=message;authMessage.style.display="block";}
+function showLogin(message){appShell.style.display="none";authGate.style.display="flex";if(message)showAuthMessage(message);}
+function showApp(){authGate.style.display="none";appShell.style.display="block";}
+
+document.getElementById("googleSignIn").addEventListener("click",async()=>{
+ const button=document.getElementById("googleSignIn");button.disabled=true;button.textContent="Opening Google sign-in...";
+ try{await signInWithPopup(auth,googleProvider);}
+ catch(error){showAuthMessage("Sign-in failed: "+(error.code||error.message));}
+ finally{button.disabled=false;button.textContent="Sign in with Google";}
+});
+document.getElementById("signOutButton").addEventListener("click",async()=>{try{await signOut(auth);}catch(error){alert("Sign-out failed: "+error.message);}});
+
+onAuthStateChanged(auth,async(user)=>{
+ currentUser=user;currentRole=null;
+ if(!user){showLogin();return;}
+ try{
+  const profileSnap=await getDoc(doc(db,"users",user.uid));
+  if(!profileSnap.exists()){
+   await signOut(auth);showLogin("Your account is not on the approved-user list. Ask the administrator for access.");return;
+  }
+  const profile=profileSnap.data();
+  if(profile.active!==true||!["Admin","Researcher","Viewer"].includes(profile.role)){
+   await signOut(auth);showLogin("Your account is currently inactive or does not have a valid role. Contact the administrator.");return;
+  }
+  currentRole=profile.role;
+  document.getElementById("signedInUser").textContent=(profile.displayName||user.displayName||user.email)+" · "+currentRole;
+  showApp();
+  await loadStockDatabase();
+ }catch(error){
+  console.error("User access check failed",error);
+  await signOut(auth);
+  showLogin("Unable to verify your access. Please try again or contact the administrator. Details: "+(error.code||error.message));
+ }
+});
 </script>
 </body>
 </html>
