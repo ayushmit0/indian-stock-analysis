@@ -37,6 +37,7 @@ footer{padding:20px;text-align:center;color:var(--muted);font-size:11px}.mobile-
   <p>Sign in with an approved Google account to access the private research dashboard.</p>
   <button class="action" id="googleSignIn">Sign in with Google</button>
   <div class="auth-message" id="authMessage" role="status"></div>
+  <div id="pendingPanel" style="display:none;margin-top:16px"><p><strong>Access request submitted</strong></p><p class="info">Your account is waiting for Admin approval. You will be able to use the dashboard after your role is set to Researcher.</p><button class="action secondary" id="pendingSignOut" type="button">Sign out</button></div>
  </div>
 </section>
 <div id="appShell">
@@ -53,6 +54,7 @@ footer{padding:20px;text-align:center;color:var(--muted);font-size:11px}.mobile-
   <button class="nav-btn" data-page="researchNotes">▤ Research Notes</button>
   <button class="nav-btn" data-page="documents">▧ Documents</button>
   <div class="nav-label">SYSTEM</div><button class="nav-btn" data-page="settings">⚙ Settings</button>
+  <button class="nav-btn" id="usersNavButton" data-page="users" style="display:none">♙ User Management</button>
 </aside>
 <div class="main">
 <header class="topbar">
@@ -152,6 +154,11 @@ footer{padding:20px;text-align:center;color:var(--muted);font-size:11px}.mobile-
  <div class="card"><h3 class="section-title">Saved Documents</h3><div class="toolbar"><input id="documentSearch" class="search" placeholder="Search document title or description"><select id="documentTypeFilter"><option value="">All document types</option><option>Annual Report</option><option>Investor Presentation</option><option>Conference Call Transcript</option><option>Credit Rating Report</option><option>Other</option></select><select id="documentCompanyFilter"><option value="">All companies</option><option value="__general__">General / No company</option></select><button class="action secondary" id="refreshDocuments">Refresh</button></div><div class="table-wrap"><table><thead><tr><th>Title</th><th>Company</th><th>Type</th><th>Financial Year</th><th>Updated</th><th>PDF</th><th>Actions</th></tr></thead><tbody id="documentsTable"><tr><td colspan="7" class="empty">Loading documents...</td></tr></tbody></table></div></div>
 </section>
 
+<section class="page" id="users">
+ <div class="heading"><h1>User Management</h1><p>Approve new access requests and manage Admin and Researcher accounts.</p></div>
+ <div class="card"><div class="toolbar"><button class="action" id="refreshUsersButton" type="button">Refresh Users</button><span class="info" id="usersMessage">Only Admin can manage accounts.</span></div><div class="table-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Joined</th><th>Actions</th></tr></thead><tbody id="usersTable"><tr><td colspan="6" class="empty">Load users to begin.</td></tr></tbody></table></div></div>
+</section>
+
 <section class="page" id="settings">
  <div class="heading"><h1>Settings</h1><p>Website and database configuration.</p></div>
  <div class="card"><h3 class="section-title">Database Connection</h3><p class="info">Authenticated Firestore database connection status</p><p id="settingsStatus">Checking...</p><button class="action" onclick="loadStockDatabase()">Test Connection / Refresh Data</button><p class="info" id="lastUpdated"></p></div>
@@ -166,7 +173,7 @@ footer{padding:20px;text-align:center;color:var(--muted);font-size:11px}.mobile-
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
-import { getFirestore, doc, getDoc, collection, getDocs, addDoc, updateDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, collection, getDocs, addDoc, updateDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyB4xS_Z_OE1FMYWyxiaDDAaRwQP3GLwA3Q",
@@ -193,7 +200,7 @@ let editingDocumentId = null;
 let activeResearchCompanyId = null;
 try { watchlist = JSON.parse(localStorage.getItem("stockWatchlist") || "[]"); } catch(e) { watchlist = []; }
 
-const pageNames = {dashboard:"Dashboard",companies:"Companies",analysis:"Fundamental Analysis",screener:"Stock Screener",comparison:"Comparison",watchlist:"Watchlist",researchNotes:"Research Notes",documents:"Documents",settings:"Settings"};
+const pageNames = {users:"User Management",dashboard:"Dashboard",companies:"Companies",analysis:"Fundamental Analysis",screener:"Stock Screener",comparison:"Comparison",watchlist:"Watchlist",researchNotes:"Research Notes",documents:"Documents",settings:"Settings"};
 document.querySelectorAll(".nav-btn").forEach(b => b.addEventListener("click", () => showPage(b.dataset.page)));
 function showPage(page) {
  document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
@@ -480,12 +487,49 @@ document.getElementById("notesTable").addEventListener("click",e=>{const edit=e.
 document.getElementById("documentsTable").addEventListener("click",e=>{const edit=e.target.closest("[data-document-edit]"),del=e.target.closest("[data-document-delete]");if(edit)editResearchDocument(edit.dataset.documentEdit);if(del)deleteResearchDocument(del.dataset.documentDelete);});
 
 window.toggleMenu=toggleMenu;window.goToCompanies=goToCompanies;window.loadStockDatabase=loadStockDatabase;window.selectCompany=selectCompany;window.renderScreener=renderScreener;window.compareCompanies=compareCompanies;window.addWatch=addWatch;window.removeWatch=removeWatch;
-// Authentication gate: only active users with an approved Firestore profile can enter.
+// Admin-only user management. Firestore rules independently enforce these permissions.
+async function loadUsers(){
+ if(!canAdmin())return;
+ const body=document.getElementById("usersTable"),msg=document.getElementById("usersMessage");
+ body.innerHTML='<tr><td colspan="6" class="empty">Loading users...</td></tr>';msg.textContent="Loading user accounts...";
+ try{
+  const snap=await getDocs(collection(db,"users"));
+  const users=snap.docs.map(d=>({uid:d.id,...d.data()})).sort((a,b)=>String(a.email||"").localeCompare(String(b.email||"")));
+  body.innerHTML=users.map(u=>{
+   const self=u.uid===currentUser.uid;
+   const status=u.active===true?"Active":u.role==="Pending"?"Awaiting approval":"Inactive";
+   let actions="";
+   if(!self && u.role==="Pending") actions=`<button class="action" data-user-action="approve" data-user-id="${safe(u.uid)}">Approve as Researcher</button> `;
+   if(!self && u.role!=="Pending") actions+=u.active===true?`<button class="action secondary" data-user-action="deactivate" data-user-id="${safe(u.uid)}">Deactivate</button> `:`<button class="action" data-user-action="activate" data-user-id="${safe(u.uid)}">Activate</button> `;
+   if(!self && u.active===true && ["Admin","Researcher"].includes(u.role)) actions+=`<button class="action secondary" data-user-action="role" data-user-id="${safe(u.uid)}" data-next-role="${u.role==="Admin"?"Researcher":"Admin"}">Make ${u.role==="Admin"?"Researcher":"Admin"}</button>`;
+   return `<tr><td>${safe(u.displayName||"—")}${self?" (you)":""}</td><td>${safe(u.email||"—")}</td><td>${safe(u.role||"—")}</td><td>${status}</td><td>${dateLabel(u.createdAt)}</td><td style="white-space:normal;min-width:190px">${actions||"—"}</td></tr>`;
+  }).join("")||'<tr><td colspan="6" class="empty">No user profiles found.</td></tr>';
+  msg.textContent=`${users.length} account(s) found. New accounts appear here after their first Google sign-in.`;
+ }catch(error){console.error(error);body.innerHTML=`<tr><td colspan="6" class="empty">Could not load users: ${safe(error.code||error.message)}</td></tr>`;msg.textContent="User list could not be loaded.";}
+}
+async function manageUser(action,uid,nextRole){
+ if(!canAdmin()||uid===currentUser.uid)return;
+ let changes={};
+ if(action==="approve")changes={role:"Researcher",active:true};
+ else if(action==="deactivate")changes={active:false};
+ else if(action==="activate")changes={active:true};
+ else if(action==="role" && ["Admin","Researcher"].includes(nextRole))changes={role:nextRole,active:true};
+ else return;
+ const confirmation=action==="approve"?"Approve this account as a Researcher?":action==="deactivate"?"Deactivate this account?":action==="activate"?"Reactivate this account?":`Change this user's role to ${nextRole}?`;
+ if(!confirm(confirmation))return;
+ try{await updateDoc(doc(db,"users",uid),changes);await loadUsers();}
+ catch(error){alert("User update failed: "+(error.code||error.message));}
+}
+document.getElementById("refreshUsersButton").addEventListener("click",loadUsers);
+document.getElementById("usersTable").addEventListener("click",e=>{const b=e.target.closest("[data-user-action]");if(b)manageUser(b.dataset.userAction,b.dataset.userId,b.dataset.nextRole);});
+
+// Authentication gate: active Admin and Researcher profiles can enter.
 const authGate=document.getElementById("authGate");
 const appShell=document.getElementById("appShell");
 const authMessage=document.getElementById("authMessage");
 function showAuthMessage(message){authMessage.textContent=message;authMessage.style.display="block";}
-function showLogin(message){appShell.style.display="none";authGate.style.display="flex";if(message)showAuthMessage(message);}
+function showLogin(message){appShell.style.display="none";authGate.style.display="flex";document.getElementById("googleSignIn").style.display="block";document.getElementById("pendingPanel").style.display="none";authMessage.style.display="none";if(message)showAuthMessage(message);}
+function showPending(message){appShell.style.display="none";authGate.style.display="flex";document.getElementById("googleSignIn").style.display="none";authMessage.style.display="none";document.getElementById("pendingPanel").style.display="block";if(message)document.querySelector("#pendingPanel .info").textContent=message;}
 function showApp(){authGate.style.display="none";appShell.style.display="block";}
 
 document.getElementById("googleSignIn").addEventListener("click",async()=>{
@@ -495,28 +539,35 @@ document.getElementById("googleSignIn").addEventListener("click",async()=>{
  finally{button.disabled=false;button.textContent="Sign in with Google";}
 });
 document.getElementById("signOutButton").addEventListener("click",async()=>{try{await signOut(auth);}catch(error){alert("Sign-out failed: "+error.message);}});
+document.getElementById("pendingSignOut").addEventListener("click",async()=>{try{await signOut(auth);}catch(error){showAuthMessage("Sign-out failed: "+error.message);}});
 
 onAuthStateChanged(auth,async(user)=>{
  currentUser=user;currentRole=null;
  if(!user){showLogin();return;}
  try{
-  const profileSnap=await getDoc(doc(db,"users",user.uid));
+  const profileRef=doc(db,"users",user.uid);
+  let profileSnap=await getDoc(profileRef);
   if(!profileSnap.exists()){
-   await signOut(auth);showLogin("Your account is not on the approved-user list. Ask the administrator for access.");return;
+   await setDoc(profileRef,{email:user.email||"",displayName:user.displayName||"",role:"Pending",active:false,createdAt:serverTimestamp()});
+   showPending("Your access request has been submitted. An Admin must approve your account as Researcher before you can access the dashboard.");
+   return;
   }
   const profile=profileSnap.data();
-  if(profile.active!==true||!["Admin","Researcher","Viewer"].includes(profile.role)){
-   await signOut(auth);showLogin("Your account is currently inactive or does not have a valid role. Contact the administrator.");return;
+  if(profile.active!==true || !["Admin","Researcher"].includes(profile.role)){
+   if(profile.role==="Pending")showPending("Your access request is waiting for Admin approval. Please check again after the Admin approves you.");
+   else showLogin("Your account is inactive. Contact the administrator if you need access restored.");
+   return;
   }
   currentRole=profile.role;
   document.getElementById("signedInUser").textContent=(profile.displayName||user.displayName||user.email)+" · "+currentRole;
+  document.getElementById("usersNavButton").style.display=canAdmin()?"block":"none";
   showApp();
   await loadStockDatabase();
   await loadResearchData();
+  if(canAdmin())await loadUsers();
  }catch(error){
   console.error("User access check failed",error);
-  await signOut(auth);
-  showLogin("Unable to verify your access. Please try again or contact the administrator. Details: "+(error.code||error.message));
+  showLogin("Unable to verify your access or create your pending profile. Details: "+(error.code||error.message));
  }
 });
 </script>
