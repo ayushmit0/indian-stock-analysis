@@ -21,6 +21,24 @@ button.action{border:none;background:var(--blue);color:white;border-radius:7px;p
 .tabs{display:flex;gap:7px;flex-wrap:wrap;margin:15px 0}.tab-btn{border:1px solid var(--border);background:#fff;padding:9px 13px;border-radius:7px;cursor:pointer;font-size:12px}.tab-btn.active{background:#eaf0fb;color:var(--blue);border-color:#cbdaf8}
 .panel{display:none}.panel.active{display:block}.muted{color:var(--muted)}.pill{display:inline-block;padding:4px 8px;background:#eef3fb;border-radius:20px;font-size:11px}
 footer{padding:20px;text-align:center;color:var(--muted);font-size:11px}.mobile-menu{display:none}
+/* Focused research-note editor */
+body.note-focus .sidebar,body.note-focus .topbar,body.note-focus footer{display:none!important}
+body.note-focus .content{max-width:none;padding:0!important;margin:0}
+body.note-focus #researchNotes{min-height:100vh;background:#fff;padding:22px clamp(16px,5vw,76px)}
+body.note-focus #researchNotes>.heading,body.note-focus #researchNotes>#savedNotesCard{display:none}
+body.note-focus #noteEditorCard{display:block!important;border:0;border-radius:0;box-shadow:none;margin:0 auto;max-width:1100px;padding:0}
+.note-editor-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.note-formatbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:9px;background:#f7f8fa;border:1px solid #e7eaf0;border-radius:9px;margin:12px 0}
+.note-formatbar button{border:1px solid #dfe4eb;background:#fff;color:#24344a;border-radius:6px;padding:7px 10px;cursor:pointer;min-width:34px}
+.note-formatbar button:hover{background:#edf2fb}.note-color{width:24px;height:24px;border-radius:50%;border:2px solid #fff!important;outline:1px solid #cbd2dc;padding:0!important;min-width:24px!important}
+.note-editable{min-height:60vh;outline:none;padding:8px 0;font-size:15px;line-height:1.85;color:#263448;white-space:normal}
+.note-editable p{margin:0;padding:9px 13px;border-radius:4px;min-height:38px}
+.note-editable p:nth-child(odd){background:#fff}.note-editable p:nth-child(even){background:#f5f7fa}
+.note-editable:empty:before{content:attr(data-placeholder);color:#9aa5b4;pointer-events:none}
+.note-editable ul,.note-editable ol{padding-left:32px}.note-editable li{padding:4px 8px}
+.note-editor-meta{display:flex;gap:10px;flex-wrap:wrap}.note-editor-meta>*{flex:1;min-width:160px}
+.note-editor-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid #edf0f4;padding-top:15px;margin-top:18px}
+@media(max-width:650px){body.note-focus #researchNotes{padding:16px 12px}.note-editable{min-height:65vh}}
 #authGate{min-height:100vh;display:none;align-items:center;justify-content:center;padding:24px;background:var(--bg)}
 .auth-card{width:min(440px,100%);background:#fff;border:1px solid var(--border);border-radius:14px;padding:30px;box-shadow:0 12px 35px rgba(23,40,63,.08)}
 .auth-card h1{font-size:23px;margin:0 0 8px}.auth-card p{font-size:13px;line-height:1.65;color:var(--muted)}
@@ -133,17 +151,22 @@ footer{padding:20px;text-align:center;color:var(--muted);font-size:11px}.mobile-
 
 
 <section class="page" id="researchNotes">
- <div class="heading"><h1>Research Notes</h1><p>Capture business understanding, management commentary, growth drivers, risks and valuation observations.</p></div>
- <div class="card" id="noteEditorCard">
-  <h3 class="section-title" id="noteFormHeading">Add Research Note</h3>
-  <div class="toolbar"><input id="noteTitle" class="search" placeholder="Note title" maxlength="160"><select id="noteCompany" style="min-width:190px"><option value="">General / No company</option></select><select id="noteCategory"><option>Business Overview</option><option>Management</option><option>Growth</option><option>Risks</option><option>Valuation</option><option>General</option></select></div>
-  <textarea id="noteContent" rows="6" placeholder="Write your research observations, key points, source references, questions to verify..."></textarea>
-  <div class="toolbar" style="margin-top:12px"><button class="action" id="saveNoteButton">Save Note</button><button class="action secondary" id="cancelNoteEdit" type="button" style="display:none">Cancel Edit</button><span class="info" id="noteFormMessage"></span></div>
+ <div class="heading"><h1>Research Notes</h1><p>Organise company research in clean, formatted notes.</p></div>
+ <div class="card" id="noteEditorCard" style="display:none">
+  <div class="note-editor-head"><h3 class="section-title" id="noteFormHeading" style="margin:0">Add Research Note</h3><button class="action secondary" id="closeNoteEditor" type="button">← All notes</button></div>
+  <div class="note-editor-meta"><input id="noteTitle" placeholder="Note title" maxlength="160"><select id="noteCompany"><option value="">General / No company</option></select><select id="noteCategory"><option>Business Overview</option><option>Management</option><option>Growth</option><option>Risks</option><option>Valuation</option><option>General</option></select></div>
+  <div class="note-formatbar" role="toolbar" aria-label="Note formatting">
+   <button type="button" data-note-cmd="bold" title="Bold"><b>B</b></button><button type="button" data-note-cmd="italic" title="Italic"><i>I</i></button><button type="button" data-note-cmd="underline" title="Underline"><u>U</u></button><button type="button" data-note-cmd="insertUnorderedList" title="Bulleted list">• List</button><button type="button" data-note-cmd="insertOrderedList" title="Numbered list">1. List</button>
+   <span class="info">Highlight:</span><button type="button" class="note-color" data-note-highlight="#fff2a8" title="Yellow" style="background:#fff2a8"></button><button type="button" class="note-color" data-note-highlight="#d9f2df" title="Green" style="background:#d9f2df"></button><button type="button" class="note-color" data-note-highlight="#dcecff" title="Blue" style="background:#dcecff"></button><button type="button" class="note-color" data-note-highlight="#f9ddeb" title="Pink" style="background:#f9ddeb"></button><button type="button" class="note-color" data-note-highlight="#f8d7da" title="Light red" style="background:#f8d7da"></button>
+   <span class="info">Text:</span><button type="button" data-note-textcolor="#d14343" title="Red text">A</button><button type="button" data-note-textcolor="#24734b" title="Green text">A</button><button type="button" data-note-textcolor="#2869df" title="Blue text">A</button><button type="button" data-note-textcolor="#263448" title="Default text">A</button>
+  </div>
+  <div id="noteContent" class="note-editable" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Write your research point by point… Press Enter to start a new point."></div>
+  <div class="note-editor-actions"><button class="action" id="saveNoteButton">Save Note</button><button class="action secondary" id="cancelNoteEdit" type="button">Cancel</button><span class="info" id="noteFormMessage"></span></div>
  </div>
- <div class="card"><h3 class="section-title">Saved Notes</h3><div class="toolbar"><input id="noteSearch" class="search" placeholder="Search title or note content"><select id="noteCategoryFilter"><option value="">All categories</option><option>Business Overview</option><option>Management</option><option>Growth</option><option>Risks</option><option>Valuation</option><option>General</option></select><select id="noteCompanyFilter"><option value="">All companies</option><option value="__general__">General / No company</option></select><button class="action secondary" id="refreshResearchData">Refresh</button></div><div class="table-wrap"><table><thead><tr><th>Title</th><th>Company</th><th>Category</th><th>Updated</th><th>Content</th><th>Actions</th></tr></thead><tbody id="notesTable"><tr><td colspan="6" class="empty">Loading notes...</td></tr></tbody></table></div></div>
+ <div class="card" id="savedNotesCard"><div class="toolbar" style="align-items:center"><h3 class="section-title" style="margin:0;flex:1">Saved Notes</h3><button class="action" id="newResearchNote" type="button">+ New Note</button></div><div class="toolbar"><input id="noteSearch" class="search" placeholder="Search title or note content"><select id="noteCategoryFilter"><option value="">All categories</option><option>Business Overview</option><option>Management</option><option>Growth</option><option>Risks</option><option>Valuation</option><option>General</option></select><select id="noteCompanyFilter"><option value="">All companies</option><option value="__general__">General / No company</option></select><button class="action secondary" id="refreshResearchData">Refresh</button></div><div class="table-wrap"><table><thead><tr><th>Title</th><th>Company</th><th>Category</th><th>Updated</th><th>Content</th><th>Actions</th></tr></thead><tbody id="notesTable"><tr><td colspan="6" class="empty">Loading notes...</td></tr></tbody></table></div></div>
 </section>
 <section class="page" id="documents">
- <div class="heading"><h1>Research Documents</h1><p>Save links to annual reports, investor presentations, conference-call transcripts and other PDFs. Files are hosted externally; this dashboard stores only their links.</p></div>
+ <div class="heading"><h1>Research Documents</h1><p>Your document library is private to your account. Admin can review all users’ document links. PDFs remain hosted externally; this dashboard stores only their links.</p></div>
  <div class="card" id="documentEditorCard">
   <h3 class="section-title" id="documentFormHeading">Add Document Link</h3>
   <div class="toolbar"><input id="documentTitle" class="search" placeholder="Document title" maxlength="180"><select id="documentCompany" style="min-width:190px"><option value="">General / No company</option></select><select id="documentType"><option>Annual Report</option><option>Investor Presentation</option><option>Conference Call Transcript</option><option>Credit Rating Report</option><option>Other</option></select></div>
@@ -173,7 +196,7 @@ footer{padding:20px;text-align:center;color:var(--muted);font-size:11px}.mobile-
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, collection, getDocs, addDoc, updateDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, collection, getDocs, query, where, addDoc, updateDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyB4xS_Z_OE1FMYWyxiaDDAaRwQP3GLwA3Q",
@@ -417,7 +440,7 @@ function populateResearchCompanySelectors(){
  defs.forEach(([id,label])=>{const el=document.getElementById(id);if(!el)return;const old=el.value;const general=id.endsWith("Filter")?'<option value="__general__">General / No company</option>':'<option value="">General / No company</option>';const all=id.endsWith("Filter")?'<option value="">All companies</option>':'';el.innerHTML=all+general+companies.map(c=>`<option value="${safe(c.Company_ID)}">${safe(c.Company_Name)}${c.NSE_Symbol?" ("+safe(c.NSE_Symbol)+")":""}</option>`).join("");if([...el.options].some(o=>o.value===old))el.value=old;});
 }
 function applyResearchPermissions(){
- document.getElementById("noteEditorCard").style.display=canResearch()?"block":"none";
+ document.getElementById("noteEditorCard").style.display="none";
  document.getElementById("documentEditorCard").style.display=canResearch()?"block":"none";
  document.getElementById("addCompanyNoteButton").style.display=canResearch()?"inline-block":"none";
  document.getElementById("addCompanyDocumentButton").style.display=canResearch()?"inline-block":"none";
@@ -425,7 +448,11 @@ function applyResearchPermissions(){
 async function loadResearchData(){
  const notesBody=document.getElementById("notesTable"),docsBody=document.getElementById("documentsTable");
  try{
-  const [ns,ds]=await Promise.all([getDocs(collection(db,"researchNotes")),getDocs(collection(db,"documents"))]);
+  // Admin can review every user's research. Researchers can retrieve only records they created.
+  const notesRef=collection(db,"researchNotes"),docsRef=collection(db,"documents");
+  const notesQuery=canAdmin()?notesRef:query(notesRef,where("createdBy","==",currentUser.uid));
+  const docsQuery=canAdmin()?docsRef:query(docsRef,where("createdBy","==",currentUser.uid));
+  const [ns,ds]=await Promise.all([getDocs(notesQuery),getDocs(docsQuery)]);
   researchNotes=ns.docs.map(d=>({id:d.id,...d.data()}));researchDocuments=ds.docs.map(d=>({id:d.id,...d.data()}));
   applyResearchPermissions();renderResearchNotes();renderResearchDocuments();renderCompanyResearch(activeResearchCompanyId);
  }catch(error){console.error("Research data load failed",error);notesBody.innerHTML=`<tr><td colspan="6" class="empty">Could not load notes: ${safe(error.code||error.message)}</td></tr>`;docsBody.innerHTML=`<tr><td colspan="7" class="empty">Could not load documents: ${safe(error.code||error.message)}</td></tr>`;}
@@ -447,16 +474,20 @@ function renderResearchNotes(){
  const rows=researchNotes.filter(n=>(!cat||n.category===cat)&&(!co||(co==="__general__"?!n.companyId:String(n.companyId)===co))&&(`${n.title||""} ${n.content||""} ${n.companyName||""}`.toLowerCase().includes(q))).sort((a,b)=>((b.updatedAt?.seconds||0)-(a.updatedAt?.seconds||0)));
  document.getElementById("notesTable").innerHTML=rows.map(n=>`<tr><td><strong>${safe(n.title)}</strong></td><td>${safe(n.companyName||"General")}</td><td><span class="pill">${safe(n.category||"General")}</span></td><td>${dateLabel(n.updatedAt||n.createdAt)}</td><td style="white-space:normal;min-width:220px;max-width:360px">${safe(String(n.content||"").slice(0,180))}${String(n.content||"").length>180?"…":""}</td><td>${canResearch()?`<button class="action secondary" data-note-edit="${safe(n.id)}">Edit</button> `:""}${canAdmin()?`<button class="action secondary" data-note-delete="${safe(n.id)}">Delete</button>`:""}</td></tr>`).join("")||'<tr><td colspan="6" class="empty">No notes match your filters.</td></tr>';
 }
-function resetNoteForm(){editingNoteId=null;document.getElementById("noteTitle").value="";document.getElementById("noteCompany").value="";document.getElementById("noteCategory").value="Business Overview";document.getElementById("noteContent").value="";document.getElementById("noteFormHeading").textContent="Add Research Note";document.getElementById("saveNoteButton").textContent="Save Note";document.getElementById("cancelNoteEdit").style.display="none";document.getElementById("noteFormMessage").textContent="";}
+function openNoteEditor(){document.getElementById("noteEditorCard").style.display="block";document.getElementById("savedNotesCard").style.display="none";document.body.classList.add("note-focus");}
+function closeNoteEditor(){document.body.classList.remove("note-focus");document.getElementById("noteEditorCard").style.display="none";document.getElementById("savedNotesCard").style.display="block";}
+function resetNoteForm(){editingNoteId=null;document.getElementById("noteTitle").value="";document.getElementById("noteCompany").value="";document.getElementById("noteCategory").value="Business Overview";document.getElementById("noteContent").innerHTML="<p><br></p>";document.getElementById("noteFormHeading").textContent="Add Research Note";document.getElementById("saveNoteButton").textContent="Save Note";document.getElementById("noteFormMessage").textContent="";}
+function cleanNoteHtml(html){const parsed=new DOMParser().parseFromString(String(html||""),"text/html");const allowed=new Set(["P","BR","B","STRONG","I","EM","U","UL","OL","LI","SPAN","DIV","FONT"]);function clean(node){[...node.childNodes].forEach(child=>{if(child.nodeType===Node.ELEMENT_NODE){if(child.tagName==="FONT"){const span=parsed.createElement("span");const fontColor=child.getAttribute("color");if(fontColor)span.style.color=fontColor;span.innerHTML=child.innerHTML;child.replaceWith(span);clean(span);return;}if(!allowed.has(child.tagName)){child.replaceWith(...child.childNodes);return;}[...child.attributes].forEach(a=>{if(child.tagName!=="SPAN"||a.name!=="style")child.removeAttribute(a.name);});if(child.tagName==="SPAN"){const color=child.style.color,background=child.style.backgroundColor;child.removeAttribute("style");if(color)child.style.color=color;if(background)child.style.backgroundColor=background;}clean(child);}else if(child.nodeType!==Node.TEXT_NODE){child.remove();}});}clean(parsed.body);return parsed.body.innerHTML;}
+function notePlainText(){return document.getElementById("noteContent").innerText.replace(/\u00a0/g," ").trim();}
 async function saveResearchNote(){
- if(!canResearch())return;const title=document.getElementById("noteTitle").value.trim(),content=document.getElementById("noteContent").value.trim(),companyId=document.getElementById("noteCompany").value,category=document.getElementById("noteCategory").value;
+ if(!canResearch())return;const title=document.getElementById("noteTitle").value.trim(),editor=document.getElementById("noteContent"),content=notePlainText(),contentHtml=cleanNoteHtml(editor.innerHTML),companyId=document.getElementById("noteCompany").value,category=document.getElementById("noteCategory").value;
  if(!title||!content){alert("Enter both a note title and note content.");return;}
- const company=companies.find(c=>String(c.Company_ID)===String(companyId));const payload={title,content,companyId:companyId||"",companyName:company?.Company_Name||"General",category,updatedAt:serverTimestamp()};const btn=document.getElementById("saveNoteButton");btn.disabled=true;
- try{if(editingNoteId)await updateDoc(doc(db,"researchNotes",editingNoteId),payload);else await addDoc(collection(db,"researchNotes"),{...payload,createdAt:serverTimestamp(),createdBy:currentUser.uid,createdByEmail:currentUser.email||""});resetNoteForm();await loadResearchData();}
+ const company=companies.find(c=>String(c.Company_ID)===String(companyId));const payload={title,content,contentHtml,companyId:companyId||"",companyName:company?.Company_Name||"General",category,updatedAt:serverTimestamp()};const btn=document.getElementById("saveNoteButton");btn.disabled=true;
+ try{if(editingNoteId)await updateDoc(doc(db,"researchNotes",editingNoteId),payload);else await addDoc(collection(db,"researchNotes"),{...payload,createdAt:serverTimestamp(),createdBy:currentUser.uid,createdByEmail:currentUser.email||""});closeNoteEditor();resetNoteForm();await loadResearchData();}
  catch(error){console.error(error);document.getElementById("noteFormMessage").textContent="Save failed: "+(error.code||error.message);}
  finally{btn.disabled=false;}
 }
-function editResearchNote(id){if(!canResearch())return;const n=researchNotes.find(x=>x.id===id);if(!n)return;editingNoteId=id;document.getElementById("noteTitle").value=n.title||"";document.getElementById("noteCompany").value=n.companyId||"";document.getElementById("noteCategory").value=n.category||"General";document.getElementById("noteContent").value=n.content||"";document.getElementById("noteFormHeading").textContent="Edit Research Note";document.getElementById("saveNoteButton").textContent="Update Note";document.getElementById("cancelNoteEdit").style.display="inline-block";document.getElementById("noteFormMessage").textContent="Editing selected note.";document.getElementById("noteTitle").focus();}
+function editResearchNote(id){if(!canResearch())return;const n=researchNotes.find(x=>x.id===id);if(!n)return;editingNoteId=id;document.getElementById("noteTitle").value=n.title||"";document.getElementById("noteCompany").value=n.companyId||"";document.getElementById("noteCategory").value=n.category||"General";document.getElementById("noteContent").innerHTML=n.contentHtml?cleanNoteHtml(n.contentHtml):String(n.content||"").split(/\n\n|\n/).map(x=>`<p>${safe(x)||"<br>"}</p>`).join("");document.getElementById("noteFormHeading").textContent="Edit Research Note";document.getElementById("saveNoteButton").textContent="Update Note";document.getElementById("noteFormMessage").textContent="Editing selected note.";openNoteEditor();document.getElementById("noteTitle").focus();}
 async function deleteResearchNote(id){if(!canAdmin()||!confirm("Delete this research note permanently?"))return;try{await deleteDoc(doc(db,"researchNotes",id));await loadResearchData();}catch(error){alert("Delete failed: "+(error.code||error.message));}}
 function renderResearchDocuments(){
  const q=(document.getElementById("documentSearch").value||"").toLowerCase(),type=document.getElementById("documentTypeFilter").value,co=document.getElementById("documentCompanyFilter").value;
@@ -478,7 +509,13 @@ document.getElementById("addCompanyNoteButton").addEventListener("click",()=>{if
 document.getElementById("addCompanyDocumentButton").addEventListener("click",()=>{if(!canResearch())return;resetDocumentForm();showPage("documents");document.getElementById("documentCompany").value=activeResearchCompanyId||"";document.getElementById("documentTitle").focus();});
 document.getElementById("companyResearchNotes").addEventListener("click",e=>{const b=e.target.closest("[data-company-note-edit]");if(b){editResearchNote(b.dataset.companyNoteEdit);showPage("researchNotes");}});
 document.getElementById("companyResearchDocuments").addEventListener("click",e=>{const b=e.target.closest("[data-company-document-edit]");if(b){editResearchDocument(b.dataset.companyDocumentEdit);showPage("documents");}});
-document.getElementById("saveNoteButton").addEventListener("click",saveResearchNote);document.getElementById("cancelNoteEdit").addEventListener("click",resetNoteForm);
+document.getElementById("saveNoteButton").addEventListener("click",saveResearchNote);document.getElementById("cancelNoteEdit").addEventListener("click",()=>{closeNoteEditor();resetNoteForm();});
+document.getElementById("closeNoteEditor").addEventListener("click",()=>{closeNoteEditor();resetNoteForm();});
+document.getElementById("newResearchNote").addEventListener("click",()=>{if(!canResearch())return;resetNoteForm();openNoteEditor();document.getElementById("noteTitle").focus();});
+document.querySelectorAll(".note-formatbar button").forEach(b=>b.addEventListener("mousedown",e=>e.preventDefault()));
+document.querySelectorAll("[data-note-cmd]").forEach(b=>b.addEventListener("click",()=>{document.getElementById("noteContent").focus();document.execCommand(b.dataset.noteCmd,false,null);}));
+document.querySelectorAll("[data-note-highlight]").forEach(b=>b.addEventListener("click",()=>{document.getElementById("noteContent").focus();document.execCommand("hiliteColor",false,b.dataset.noteHighlight);}));
+document.querySelectorAll("[data-note-textcolor]").forEach(b=>b.addEventListener("click",()=>{document.getElementById("noteContent").focus();document.execCommand("foreColor",false,b.dataset.noteTextcolor);}));
 document.getElementById("saveDocumentButton").addEventListener("click",saveResearchDocument);document.getElementById("cancelDocumentEdit").addEventListener("click",resetDocumentForm);
 ["noteSearch","noteCategoryFilter","noteCompanyFilter"].forEach(id=>document.getElementById(id).addEventListener(id==="noteSearch"?"input":"change",renderResearchNotes));
 ["documentSearch","documentTypeFilter","documentCompanyFilter"].forEach(id=>document.getElementById(id).addEventListener(id==="documentSearch"?"input":"change",renderResearchDocuments));
